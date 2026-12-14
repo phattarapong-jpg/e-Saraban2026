@@ -1,0 +1,128 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<meta name="referrer" content="no-referrer">
+<title>สารบรรณรับ-ส่ง กกต.กำแพงเพชร</title>
+<link href="https://fonts.googleapis.com/css2?family=Sarabun:wght@400;600;700&display=swap" rel="stylesheet">
+<style>
+:root{--navy:#17458f;--ink:#14213d;--paper:#eef1f6;--card:#fff;--stamp:#b3261e}
+*{box-sizing:border-box}body{margin:0;background:var(--paper);color:var(--ink);font:16px/1.55 Sarabun,sans-serif}
+header{background:var(--navy);color:#fff;padding:12px 16px;display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+header b{margin-right:auto;font-size:18px}main{max-width:900px;margin:16px auto;padding:0 12px}
+button{font:inherit;cursor:pointer;border:1px solid var(--navy);background:var(--card);color:var(--navy);border-radius:6px;padding:5px 12px}
+button.go{background:var(--navy);color:#fff}
+input,select,textarea{font:inherit;width:100%;padding:7px;border:1px solid #aab4c8;border-radius:6px;margin:2px 0 10px}
+input[type=checkbox]{width:auto;margin-right:8px}
+.row{background:var(--card);border-left:5px solid var(--navy);padding:10px 14px;margin-bottom:8px;display:flex;gap:12px;align-items:center}
+.row>div{flex:1;min-width:0;overflow-wrap:anywhere}.row small{display:block;color:#56627a}
+.stamp{color:var(--stamp);border:2px solid var(--stamp);border-radius:4px;padding:0 6px;font-weight:700;transform:rotate(-4deg);display:inline-block}
+dialog{width:min(560px,94vw);border:0;border-radius:10px;padding:20px}
+#msg{position:fixed;left:50%;bottom:16px;transform:translateX(-50%);background:var(--ink);color:#fff;padding:8px 16px;border-radius:6px}
+#msg:empty{display:none}footer{text-align:center;margin:24px}
+</style>
+</head>
+<body>
+<header id="bar"></header>
+<main id="page"></main>
+<footer><button onclick="privacy()">ประกาศความเป็นส่วนตัว</button></footer>
+<dialog id="dlg"></dialog>
+<div id="msg" role="status"></div>
+<script>
+const API_URL='https://script.google.com/macros/s/ใส่_DEPLOYMENT_ID/exec';
+const $=id=>document.getElementById(id);
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
+let token=sessionStorage.getItem('t'), me=JSON.parse(sessionStorage.getItem('u')||'null');
+let tab='docs', latest=null, sound=true, audio, idle=Date.now();
+const say=t=>{ $('msg').textContent=t; clearTimeout(say.t); say.t=setTimeout(()=>$('msg').textContent='',5000); };
+const TH=s=>s?new Date(s.replace(' ','T')).toLocaleString('th-TH',{dateStyle:'medium',...(s.length>10&&{timeStyle:'short'})}):'-';
+const ST={NEW:'ยังไม่เปิดอ่าน',READ:'อ่านแล้ว',PENDING:'รอดำเนินการ',REPLIED:'ส่งกลับแล้ว',DONE:'เสร็จสิ้น'};
+const admin=()=>me.role!=='MEMBER';
+
+async function api(action,payload){
+  const r=await (await fetch(API_URL,{method:'POST',body:JSON.stringify({action,token,payload}),credentials:'omit'})).json();
+  if(r.ok) return r.data;
+  if(r.error==='UNAUTHORIZED') leave();
+  throw new Error(r.error);
+}
+async function run(fn){ try{ await fn(); }catch(e){ say(e.message); } }
+function leave(){ sessionStorage.clear(); token=me=null; latest=null; $('dlg').close(); login(); }
+function logout(){ run(async()=>{ try{ await api('logout'); } finally{ leave(); } }); }
+
+/* ฟอร์มในหน้าต่าง : กดบันทึกแล้วปุ่มถูกล็อกกันส่งซ้ำ */
+function form(title,html,label,save){
+  $('dlg').innerHTML=`<h3>${title}</h3><form>${html}<button class="go">${label}</button> <button type="button" onclick="$('dlg').close()">ปิด</button></form>`;
+  $('dlg').querySelector('form').onsubmit=e=>{ e.preventDefault(); const b=e.submitter; b.disabled=true;
+    run(async()=>{ await save(); $('dlg').close(); say(label+'เรียบร้อย'); await show(); }).finally(()=>b.disabled=false); };
+  if(!$('dlg').open) $('dlg').showModal();
+}
+const readFiles=()=>Promise.all([...$('files').files].map(f=>new Promise((ok,no)=>{
+  if(f.size>10485760) return no(new Error(f.name+' เกิน 10 MB'));
+  const r=new FileReader(); r.onload=()=>ok({name:f.name,mime:f.type,data:r.result.split(',')[1]}); r.onerror=no; r.readAsDataURL(f); })));
+const fileBtns=a=>a.map(f=>`<p><button type="button" onclick="download('${esc(f.id)}')">ดาวน์โหลด ${esc(f.name)}</button></p>`).join('');
+function download(id){ run(async()=>{ const f=await api('file',{id});
+  const bytes=Uint8Array.from(atob(f.data),c=>c.charCodeAt(0)), a=document.createElement('a');
+  a.href=URL.createObjectURL(new Blob([bytes],{type:f.mime})); a.download=f.name; a.click(); setTimeout(()=>URL.revokeObjectURL(a.href),60000); }); }
+
+function login(){
+  $('bar').innerHTML='<b>ระบบสารบรรณรับ-ส่งหนังสือ กกต.กำแพงเพชร</b>';
+  $('page').innerHTML=`<form id="lf" style="max-width:360px;margin:40px auto"><label>ชื่อผู้ใช้<input id="un" required autocomplete="username"></label><label>รหัสผ่าน<input id="pw" type="password" required autocomplete="current-password"></label><button class="go">เข้าสู่ระบบ</button></form>`;
+  $('lf').onsubmit=e=>{ e.preventDefault(); run(async()=>{ const r=await api('login',{username:$('un').value,password:$('pw').value});
+    token=r.token; me=r.user; sessionStorage.setItem('t',token); sessionStorage.setItem('u',JSON.stringify(me)); start(); }); };
+}
+function start(){
+  const tabs=[['docs',admin()?'หนังสือส่ง':'หนังสือที่ได้รับ'],['replies',admin()?'หนังสือเข้า':'ที่ส่งกลับ'],...(admin()?[['users','สมาชิก']]:[])];
+  $('bar').innerHTML=`<b>${esc(me.fullname)}</b>`+tabs.map(t=>`<button onclick="tab='${t[0]}';show()">${t[1]}</button>`).join('')+
+    `<button id="snd" onclick="sound=!sound;this.textContent=sound?'🔊':'🔇';beep()" aria-label="เปิดปิดเสียง">${sound?'🔊':'🔇'}</button><button onclick="passForm()">เปลี่ยนรหัส</button><button onclick="logout()">ออก</button>`;
+  tab='docs'; show(); poll();
+}
+let list=[];
+function show(){ return run(async()=>{
+  const t=tab, data=await api(t); if(t!==tab) return; list=data;
+  const add=t==='docs'&&admin()?'<p><button class="go" onclick="sendForm()">ส่งหนังสือ</button></p>':t==='users'?'<p><button class="go" onclick="userForm()">เพิ่มสมาชิก</button></p>':'';
+  $('page').innerHTML=add+(list.map((x,i)=>t==='users'
+    ?`<div class="row"><div>${esc(x.fullname)}<small>${esc(x.agency)} | ${x.status==='ACTIVE'?'ใช้งาน':'ระงับ'}</small></div><button onclick="toggle(${i})">${x.status==='ACTIVE'?'ระงับ':'เปิดใช้'}</button></div>`
+    :`<div class="row"><div>${x.speed&&x.speed!=='ปกติ'?`<span class="stamp">${esc(x.speed)}</span> `:''}<b>${esc(x.subject)}</b><small>${esc(x.no)} | ${TH(x.at)} | ${esc(ST[x.status]||x.status)}${x.by?' | '+esc(x.by):''}</small></div><button onclick="${t}Open(${i})">เปิด</button></div>`
+  ).join('')||'<p>ยังไม่มีรายการ</p>');
+}); }
+function docsOpen(i){ run(async()=>{ const d=await api('open',{id:list[i].id});
+  const info=`<p><b>${esc(d.subject)}</b><br>${esc(d.no)}<br>ผู้ส่ง ${esc(d.sender)}</p><p style="white-space:pre-wrap">${esc(d.detail)}</p>${fileBtns(d.files)}`;
+  if(admin()) return form('รายละเอียดหนังสือ',info,'ตกลง',async()=>{});
+  form('รายละเอียดหนังสือ',info+'<label>ข้อความส่งกลับ<textarea id="note"></textarea></label><input type="file" id="files" multiple>'+
+    (['NEW','READ'].includes(d.status)?`<p><button type="button" onclick="run(async()=>{await api('ack',{id:'${esc(d.id)}'});this.remove();say('รับทราบแล้ว');show()})">รับทราบ</button></p>`:''),
+    'ส่งกลับ',async()=>api('reply',{id:d.id,note:$('note').value,files:await readFiles()}));
+  show(); }); }
+function repliesOpen(i){ const r=list[i];
+  form('หนังสือส่งกลับ',`<p><b>${esc(r.subject)}</b><br>${esc(r.by)}</p><p style="white-space:pre-wrap">${esc(r.note)}</p>${fileBtns(r.files)}`,
+    admin()?'ปิดงาน':'ตกลง',async()=>{ if(admin()) await api('replyDone',{id:r.id}); }); }
+function sendForm(){ run(async()=>{
+  const users=(await api('users')).filter(u=>u.role==='MEMBER'&&u.status==='ACTIVE');
+  form('ส่งหนังสือ',`<label>เลขที่ (ต่อจาก ที่ ลต (กพ))<input id="no" required></label><label>ลงวันที่<input type="date" id="dt" required></label>
+  <label>เรื่อง<input id="sj" required></label><label>ชั้นความเร็ว<select id="sp"><option>ปกติ</option><option>ด่วน</option><option>ด่วนมาก</option><option>ด่วนที่สุด</option></select></label>
+  <label>รายละเอียด<textarea id="de"></textarea></label><label>ไฟล์แนบ (เลือกได้หลายไฟล์)<input type="file" id="files" multiple></label>
+  <p><label><input type="checkbox" onchange="document.querySelectorAll('.to').forEach(c=>c.checked=this.checked)">เลือกทุกคน</label></p>`+
+  users.map(u=>`<label style="display:block"><input type="checkbox" class="to" value="${esc(u.id)}">${esc(u.fullname)} (${esc(u.agency)})</label>`).join(''),
+  'ส่ง',async()=>api('send',{doc_no:$('no').value,doc_date:$('dt').value,subject:$('sj').value,speed:$('sp').value,detail:$('de').value,
+    to:[...document.querySelectorAll('.to:checked')].map(c=>c.value),files:await readFiles()})); }); }
+function userForm(){ form('เพิ่มสมาชิก','<label>ชื่อ-สกุล<input id="fn" required></label><label>หน่วยงาน<input id="ag"></label><label>ชื่อผู้ใช้<input id="nu" required></label><label>รหัสผ่านเริ่มต้น<input type="password" id="np" required></label>',
+  'บันทึก',()=>api('userAdd',{fullname:$('fn').value,agency:$('ag').value,username:$('nu').value,password:$('np').value})); }
+function toggle(i){ if(!this.confirmId||this.confirmId!==list[i].id){ this.confirmId=list[i].id; return say('กดอีกครั้งเพื่อยืนยัน'); }
+  this.confirmId=null; run(async()=>{ await api('userStatus',{id:list[i].id}); await show(); }); }
+function passForm(){ form('เปลี่ยนรหัสผ่าน','<label>รหัสเดิม<input type="password" id="op" required></label><label>รหัสใหม่<input type="password" id="np" required></label>',
+  'บันทึก',async()=>{ await api('password',{old:$('op').value,pass:$('np').value}); leave(); }); }
+function privacy(){ $('dlg').innerHTML=`<h3>ประกาศความเป็นส่วนตัว</h3><p>สำนักงาน กกต.ประจำจังหวัดกำแพงเพชร ใช้ชื่อ หน่วยงาน และประวัติการใช้งานของท่านเพื่อรับ-ส่งหนังสือราชการและตรวจสอบย้อนหลัง จัดเก็บใน Google Sheets และ Drive โดยจำกัดผู้เข้าถึง ท่านขอเข้าถึงหรือแก้ไขข้อมูลได้ที่เจ้าหน้าที่คุ้มครองข้อมูลของสำนักงาน</p><button onclick="$('dlg').close()">ปิด</button>`; $('dlg').showModal(); }
+
+function beep(){ if(!sound||!audio) return;
+  [880,1175,880,1175].forEach((f,i)=>{ const o=audio.createOscillator(), t=audio.currentTime+i*.25;
+    o.frequency.value=f; o.connect(audio.destination); o.start(t); o.stop(t+.18); }); }
+function poll(){ if(!token) return; run(async()=>{ const who=token, v=await api('poll'); if(who!==token) return;
+  if(latest!==null&&v>latest){ beep(); say('📩 มีหนังสือเข้าใหม่'); if(!$('dlg').open) await show(); } latest=v; }); }
+addEventListener('click',()=>{ audio=audio||new AudioContext(); audio.resume(); idle=Date.now(); },true);
+addEventListener('keydown',()=>idle=Date.now());
+setInterval(()=>{ if(token&&Date.now()-idle>36e5) logout(); else poll(); },30000);
+if(token&&me) start(); else login();
+</script>
+</body>
+</html>
