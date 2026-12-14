@@ -2,6 +2,17 @@
 <html lang="th">
 <head>
 <meta charset="utf-8">
+<script>
+/* แสดงข้อผิดพลาดบนหน้าจอ แทนการขึ้นหน้าว่าง */
+addEventListener('error', function(e){
+  var t = e.target, url = t && t !== window && (t.src || t.href);
+  var d = document.createElement('div');
+  d.style.cssText = 'background:#fde8e8;color:#8a1c1c;padding:10px 14px;margin:6px;border-radius:8px;font:15px sans-serif;word-break:break-all';
+  d.textContent = url ? 'โหลดไฟล์ไม่ได้: ' + url
+    : 'ข้อผิดพลาด: ' + e.message + ' (' + String(e.filename).split('/').pop() + ' บรรทัด ' + e.lineno + ')';
+  (document.body || document.documentElement).appendChild(d);
+}, true);
+</script>
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex,nofollow">
 <meta name="referrer" content="no-referrer">
@@ -29,13 +40,13 @@
 
 <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
-<script src="js/config.js"></script>
-<script src="js/core.js"></script>
-<script src="js/admin.js"></script>
-<script src="js/member.js"></script>
-<script src="js/report.js"></script>
-<script src="js/api.js"></script>
-<script src="js/alert.js"></script>
+<script src="config.js"></script>
+<script src="core.js"></script>
+<script src="admin.js"></script>
+<script src="member.js"></script>
+<script src="report.js"></script>
+<script src="api.js"></script>
+<script src="alert.js"></script>
 <script>Boot.start();</script>
 </body>
 </html>
